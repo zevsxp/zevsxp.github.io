@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Продвинутый конвертер — калькулятор подарков Telegram</title>
+<meta name="description" content="Введите цену покупки подарка в GRAM — получите минимальную цену продажи в звёздах и GRAM с учётом всех комиссий.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Продвинутый конвертер — калькулятор подарков Telegram">
+<meta property="og:description" content="Минимальная цена продажи подарка в звёздах и GRAM с учётом комиссий маркетов и вывода через Fragment.">
+<meta name="theme-color" content="#0972be">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%230972be' d='M6 3h12l4 6-10 12L2 9z'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --bg:#f4f5f7; --card:#ffffff; --text:#16181d; --muted:#6b7280; --line:#e3e5ea;
+    --accent:#0972be; --warn:#b45309; --input:#fff8d6; --input-line:#e6cf6a; --ok:#15803d; --snow:#ffffff; --snow-line:#9dbfe0; --flake:#bcd3ea; --err:#c0392b; --soft:#eaf4fc;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{ --bg:#111317; --card:#1b1e24; --text:#eef0f3; --muted:#9aa1ad; --line:#2c3038;
+      --accent:#4fb0f0; --warn:#fbbf24; --snow:#f4f8fc; --snow-line:transparent; --flake:rgba(255,255,255,.5); --input:#2e2a14; --input-line:#7a6a24; --ok:#4cc27e; --err:#ef7b6c; --soft:#18283a; }
+  }
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+    display:flex;justify-content:center;padding:24px 14px}
+  main{width:100%;max-width:600px}
+  h1{font-size:28px;letter-spacing:-.02em;line-height:1.15;margin:0 0 10px;text-align:center;text-wrap:balance}
+  .lead{margin:0 0 10px;font-size:15px;color:var(--muted)}
+  .perks{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:0 0 18px;padding:0;list-style:none}
+  .perks button{font-size:12px;font-weight:600;letter-spacing:.01em;color:var(--accent);background:var(--soft);
+    padding:4px 10px;border-radius:999px}
+  .card{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin:26px 0 14px}
+  /* новогодний декор: гирлянда над таблицей и снежная шапка справа */
+  .garland,.snow,.flakes{display:none}
+  .xmas .garland,.xmas .snow,.xmas .flakes{display:block}
+  .garland{position:absolute;inset:0;pointer-events:none}
+  .garland b{position:absolute;inset:-6px;border:1.5px solid var(--muted);border-radius:19px;opacity:.45}
+  .garland div{position:absolute;display:flex;justify-content:space-between}
+  .gt,.gb{left:20px;right:20px;height:8px} .gt{top:-10px} .gb{bottom:-10px}
+  .gl,.gr{top:20px;bottom:20px;width:8px;flex-direction:column} .gl{left:-10px} .gr{right:-10px}
+  .garland i{width:8px;height:8px;border-radius:50%;background:currentColor;color:#f5b301;
+    box-shadow:0 0 7px 1px currentColor;animation:blink 2.4s ease-in-out infinite}
+  .garland i:nth-child(4n+2){color:#e5484d;animation-delay:.6s}
+  .garland i:nth-child(4n+3){color:#30a46c;animation-delay:1.2s}
+  .garland i:nth-child(4n){color:#3b9eff;animation-delay:1.8s}
+  @keyframes blink{50%{opacity:.35}}
+  .flakes{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+  .flakes i{position:absolute;top:-12px;border-radius:50%;background:var(--flake);will-change:transform;
+    animation:fall linear infinite}
+  @keyframes fall{to{transform:translate3d(var(--dx),105vh,0)}}
+  .snow.s2{right:auto;left:-3px;width:96px;height:17px;top:-10px;transform:scaleX(-1)}
+  .snow{position:absolute;right:-3px;top:-14px;z-index:1;width:150px;height:26px;pointer-events:none;fill:var(--snow);
+    stroke:var(--snow-line);stroke-width:1}
+  #pop{position:absolute;z-index:20;max-width:min(280px,calc(100vw - 16px));background:var(--card);color:var(--text);
+    border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:13px;line-height:1.4;
+    box-shadow:0 8px 24px rgba(0,0,0,.22);animation:drop .14s ease-out}
+  #pop[hidden]{display:none}
+  #pop::after{content:"";position:absolute;left:var(--tail);bottom:-6px;width:10px;height:10px;margin-left:-5px;rotate:45deg;
+    background:var(--card);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+  #pop.down::after{bottom:auto;top:-6px;border:0;border-left:1px solid var(--line);border-top:1px solid var(--line)}
+  .mk{-webkit-touch-callout:none;user-select:none}
+  label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+  .lbl{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0 10px;margin-bottom:4px;font-size:13px;color:var(--muted)}
+  .lbl label{margin:0}
+  .rate{display:inline-flex;align-items:center;gap:2px;font-variant-numeric:tabular-nums;font-weight:600}
+  .rate.ok{color:var(--ok)} .rate.warn{color:var(--warn)} .rate.err{color:var(--err)}
+  #refresh{width:28px;height:28px;background:transparent;color:inherit;display:inline-flex;align-items:center;justify-content:center}
+  .entry{display:flex;flex-direction:column;gap:6px}
+  .curs{display:flex;gap:6px}
+  .curs button{flex:1;min-width:0;height:40px;padding:0;display:flex;align-items:center;justify-content:center;background:var(--c);
+    border:1px solid var(--line)}
+  .curs button:hover{filter:brightness(1.08)}
+  .curs button[aria-pressed="true"]{box-shadow:0 0 0 2px var(--card),0 0 0 5px var(--accent)}
+  .curs .ic{width:30px;height:30px}
+  .ck{position:absolute;left:40px;top:50%;translate:0 -50%;z-index:2;width:32px;height:36px;background:transparent;
+    color:var(--muted);opacity:.45;display:flex;align-items:center;justify-content:center}
+  .ck:hover{opacity:.8}
+  .ck[aria-pressed="true"]{color:var(--ok);opacity:1}
+  .fw{position:relative;height:52px}
+  .unit{position:absolute;right:12px;top:50%;translate:0 -50%;display:flex;align-items:center;pointer-events:none;
+    font-size:20px;font-weight:600;color:var(--muted)}
+  .unit .ic{width:26px;height:26px}
+  .fw #amount,.fw #amount2{padding-right:42px}
+  .fw.wide #amount,.fw.wide #amount2{padding-right:64px}
+  #amount,#amount2{width:100%;height:100%;text-align:right;font:inherit;font-size:28px;font-weight:600;color:inherit;
+    border-radius:10px;padding:0 12px;font-variant-numeric:tabular-nums}
+  #amount,#amount2{background:var(--bg);border:1px solid var(--line)}
+  .fw.src #amount,.fw.src #amount2{background:var(--input);border-color:var(--input-line)}
+  #amount::placeholder,#amount2::placeholder{color:var(--muted);opacity:.45}
+  #amount:focus,#amount2:focus{outline:2px solid var(--accent);outline-offset:1px}
+  .cp{position:absolute;left:4px;top:50%;translate:0 -50%;z-index:2;width:36px;height:36px;background:transparent;
+    color:var(--accent);display:flex;align-items:center;justify-content:center}
+  .cp:hover{color:var(--text)}
+  button{font:inherit;cursor:pointer;border-radius:10px;border:0}
+  button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  @keyframes drop{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+  #refresh:disabled{opacity:.6;cursor:default}
+  #refresh.spin svg{animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  #status{font-size:13px;color:var(--err);margin:8px 0 0}
+  #status:empty{display:none}
+  .rows{margin-top:12px}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:6px 12px;flex-wrap:wrap;
+    padding:14px 0;border-top:1px solid var(--line)}
+  .row > div:first-child{flex:1 1 auto;min-width:0}
+  #mkPick{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+  .mkr{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+  .row.stack #mkPick{align-items:center}
+  .row.stack .mkr{justify-content:center}
+  #mkPick .ic{width:16px;height:16px;margin-right:5px}
+  #tgMenu{display:flex;gap:4px}
+  #tgMenu[hidden]{display:none}
+  #tgMenu button{padding:8px 12px;background:transparent;color:var(--text);font-size:13px;white-space:nowrap;border-radius:8px}
+  #tgMenu button:hover{background:var(--soft)}
+  #tgMenu button[aria-pressed="true"]{background:var(--soft);color:var(--accent);font-weight:600}
+  #tgMenu small{display:block;color:var(--muted);font-weight:400}
+  #mkPick button[data-name]{min-height:30px;padding:0 10px;display:inline-flex;align-items:center;background:transparent;color:var(--text);
+    border:1px solid var(--line);border-radius:15px;font-size:13px}
+  #mkSel{display:none;align-items:center;gap:6px;min-height:40px;padding:0 12px;background:var(--soft);color:var(--accent);
+    font-size:14px;font-weight:600;white-space:nowrap}
+  #mkSel .ic{width:18px;height:18px;margin:0}
+  .float{position:absolute;z-index:20;padding:6px;background:var(--card);border:1px solid var(--line);border-radius:12px;
+    box-shadow:0 8px 24px rgba(0,0,0,.22);animation:drop .14s ease-out}
+  .float[hidden]{display:none}
+  #mkMenu{display:flex;flex-direction:column;min-width:210px}
+  #mkMenu[hidden]{display:none}
+  #mkMenu button{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:11px 12px;background:transparent;
+    color:var(--text);font-size:14px;border-radius:8px;white-space:nowrap}
+  #mkMenu button:hover{background:var(--soft)}
+  #mkMenu button[aria-pressed="true"]{color:var(--accent);font-weight:600}
+  #mkMenu small{color:var(--muted);font-weight:400;font-size:13px}
+  #customBox{padding:12px 14px;font-size:15px;color:var(--text)}
+  #customBox div{display:flex;align-items:center;gap:14px}
+  #customBox label{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:15px;color:var(--text);white-space:nowrap}
+  #customBox small{display:block;margin-top:8px;font-size:12px;color:var(--muted)}
+  #cfee{width:64px;font:inherit;font-weight:600;text-align:right;color:var(--text);background:var(--input);
+    border:1px solid var(--input-line);border-radius:8px;padding:6px 8px}
+  #ctr{width:18px;height:18px;accent-color:var(--accent)}
+  #mkPick button[data-name][aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  @media (prefers-color-scheme:dark){#mkPick button[data-name][aria-pressed="true"]{color:#0b1420}}
+  .ic{width:.9em;height:.9em;vertical-align:-.1em;flex:none}
+  .ic.rnd{border-radius:50%}
+
+  button.val{background:transparent;padding:0;min-height:44px}
+  button.val:hover{filter:brightness(.9)}
+  #toast{position:fixed;left:50%;bottom:20px;translate:-50% 0;z-index:10;max-width:calc(100% - 24px);
+    background:var(--text);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;width:max-content;overflow-wrap:anywhere;text-align:center}
+  #toast:empty{display:none}
+  .row.stack{align-items:center;justify-content:center;text-align:center}
+  .row.stack .mkline{display:flex;justify-content:center}
+  .tgi{width:22px;height:22px}
+  .mkline{display:inline-flex;align-items:center;flex-wrap:wrap;gap:8px}
+  .q{width:26px;height:26px;border-radius:50%;background:transparent;border:1px solid var(--line);color:var(--muted);
+    font-size:13px;font-weight:600;line-height:1;flex:none}
+  .q[aria-expanded="true"]{background:var(--soft);color:var(--accent);border-color:var(--accent)}
+  .row small[hidden]{display:none}
+  .row small{display:block;color:var(--muted);font-size:13px}
+  .val{font-size:26px;font-weight:600;color:var(--accent);font-variant-numeric:tabular-nums;white-space:nowrap;
+    max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.author{text-align:center;margin:8px 0 0}
+  .author a{color:var(--accent);text-decoration:none}
+  .author a:hover{text-decoration:underline}
+  .links{display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap}
+  #markets{display:contents}
+  #coffee,.mk{height:30px;display:inline-flex;align-items:center;justify-content:center;
+    background:var(--soft);color:var(--accent);border-radius:8px;font-size:13px;font-weight:600;text-decoration:none}
+  #coffee{width:30px}
+  .mk{padding:0 10px}
+  .mk:not([href]){opacity:.55;cursor:default}
+  .bar{width:1px;height:20px;background:var(--line)}
+  .mk[href]:hover{filter:brightness(.95)}
+  @media (max-width:480px){
+    body{padding:16px 10px}
+    .card{padding:14px}
+    .fw{height:48px}
+    #amount,#amount2{font-size:22px;padding:0 10px}
+    .curs{gap:4px}
+    .curs .ic{width:26px;height:26px}
+    #mkPick .mkr:first-child,#mkPick .mkr [data-name]{display:none}
+    #mkSel{display:inline-flex}
+    #mkSel .ic,#mkPick .q{display:none}
+    .val{font-size:20px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+    .links{gap:6px}
+    .mk{padding:0 8px}
+  }
+  @media (pointer:coarse){
+    #mkPick button[data-name]{min-height:40px;padding:0 12px}
+    .perks button{min-height:36px;padding:0 12px}
+    #refresh{width:40px;height:40px}
+    #cfee{padding:8px}
+    .q{width:36px;height:36px}
+    #coffee,.mk{height:40px}
+    #coffee{width:40px}
+    .author a{display:inline-block;padding:12px 10px}
+    .curs button{height:44px}
+    .ck{width:36px;height:40px}
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="sa" x1="12.2" x2="12.2" y1="-1.71" y2="25.29" gradientUnits="userSpaceOnUse"><stop stop-color="#fff0c2"/><stop offset="1" stop-color="#ffebba"/></linearGradient><linearGradient id="sb" x1="12.2" x2="20.92" y1="-1.71" y2="24.95" gradientUnits="userSpaceOnUse"><stop stop-color="#ffd147"/><stop offset="1" stop-color="#ffb526"/></linearGradient><linearGradient id="sc" x1="12.19" x2="16.87" y1="1.52" y2="22.02" gradientUnits="userSpaceOnUse"><stop stop-color="#e58f0d"/><stop offset="1" stop-color="#eb7814"/></linearGradient></defs><symbol id="i-stars" viewBox="0 0 24 24"><path fill="url(#sa)" d="m8.72 7.5 2.43-4.83a1.13 1.13 0 0 1 2 0l2.3 4.67c.19.38.56.64.98.69l4.79.57a1.2 1.2 0 0 1 .7 2.04l-3.8 3.74a.7.7 0 0 0-.2.58l.63 5.05a1.32 1.32 0 0 1-1.93 1.33l-4-2.2a1 1 0 0 0-.93 0l-4.16 2.13a1.18 1.18 0 0 1-1.71-1.24l.33-2.32a3.5 3.5 0 0 1 1.88-2.63l4.6-2.36a.25.25 0 0 0-.15-.47l-5.63.81a3 3 0 0 1-2.41-.67l-1.88-1.53a1.26 1.26 0 0 1-.18-1.77c.2-.25.5-.42.81-.46l4.82-.62c.3-.04.57-.23.71-.5"/><path fill="url(#sb)" d="M12.99 3.53c-.49-.1-1 .13-1.24.6L9.32 8.96a1 1 0 0 1-.72.5l-4.81.63q-.48.07-.8.43l1.78 1.46c.56.46 1.3.66 2 .55l5.64-.8a.78.78 0 0 1 .47 1.47l-1.47.75 1.67-.24q.18-.02.26.13c.07.13.01.28-.1.34l-4.62 2.35a3.5 3.5 0 0 0-1.88 2.64l-.21 1.5c.2.2.5.25.76.12l4.15-2.13c.45-.23.98-.22 1.43.02l4 2.2a1 1 0 0 0 .48.08.8.8 0 0 0 .67-.88l-.62-5.05a1.2 1.2 0 0 1 .35-1.02l3.8-3.74.14-.23-4.67-.56a1.3 1.3 0 0 1-.97-.69l-.18-.37q-.6-.26-.9-.85z"/><path fill="url(#sc)" d="M12.9 1.7a1.65 1.65 0 0 0-2.22.73L8.25 7.27a.4.4 0 0 1-.31.22l-4.81.62a1.78 1.78 0 0 0-.9 3.16L4.1 12.8c.79.64 1.8.93 2.82.78l3.98-.57-3.12 1.6a4 4 0 0 0-2.16 3.03l-.34 2.32a1.72 1.72 0 0 0 2.48 1.78l4.15-2.13q.22-.11.44 0l4 2.19q.52.29 1.12.21a1.85 1.85 0 0 0 1.6-2.06l-.63-5.05q-.02-.08.04-.14l3.8-3.74q.41-.44.5-1.02c.1-.95-.56-1.8-1.5-1.92l-4.8-.57a.7.7 0 0 1-.56-.4l-2.3-4.67a1.7 1.7 0 0 0-.73-.74m-1.28 1.2a.6.6 0 0 1 1.07.01l2.29 4.66c.26.55.78.91 1.38.99l4.8.57c.36.04.62.37.57.74a.7.7 0 0 1-.19.4L17.74 14c-.26.26-.39.64-.34 1.02l.63 5.05a.8.8 0 0 1-.68.88 1 1 0 0 1-.48-.09l-4-2.19a1.5 1.5 0 0 0-1.43-.01L7.29 20.8a.66.66 0 0 1-.95-.7l.33-2.31c.14-.96.74-1.8 1.6-2.24l4.6-2.35a.78.78 0 0 0-.46-1.47l-5.64.8c-.71.1-1.44-.1-2-.55L2.9 10.44a.73.73 0 0 1 .36-1.28l4.81-.62c.49-.06.9-.36 1.13-.8z"/></symbol><symbol id="i-gram" viewBox="14 14 72 72"><path fill="#fff" d="M0 0h100v100H0z"/><path fill="#30a1f5" d="M60.24 24.79H39.76c-2.73 0-4.1 0-5.33.38a9 9 0 0 0-2.98 1.63c-1 .83-1.73 1.97-3.2 4.27L21.73 41.2c-.97 1.52-1.46 2.28-1.6 3.07a4 4 0 0 0 .23 2.1c.3.75.94 1.38 2.21 2.66l24.2 24.2c1.13 1.13 1.7 1.7 2.35 1.9.57.19 1.19.19 1.76 0 .65-.2 1.22-.77 2.34-1.9l24.2-24.2c1.28-1.28 1.92-1.91 2.22-2.67a4 4 0 0 0 .22-2.09c-.13-.8-.62-1.55-1.6-3.07l-6.5-10.13c-1.48-2.3-2.22-3.44-3.2-4.27a9 9 0 0 0-2.99-1.63c-1.23-.38-2.6-.38-5.33-.38"/><path fill="#fff" d="M56.37 32.78c.33-.9 1.6-.9 1.93 0L60.6 39a1.4 1.4 0 0 0 .81.8l6.22 2.3c.9.33.9 1.6 0 1.94l-6.22 2.3a1.4 1.4 0 0 0-.8.8l-2.3 6.22c-.34.9-1.61.9-1.94 0l-2.3-6.21a1.4 1.4 0 0 0-.81-.81l-6.22-2.3c-.9-.33-.9-1.6 0-1.94l6.22-2.3a1.4 1.4 0 0 0 .8-.8z"/></symbol><symbol id="i-gramx" viewBox="18 23 64 55"><path fill="#30a1f5" d="M60.24 24.79H39.76c-2.73 0-4.1 0-5.33.38a9 9 0 0 0-2.98 1.63c-1 .83-1.73 1.97-3.2 4.27L21.73 41.2c-.97 1.52-1.46 2.28-1.6 3.07a4 4 0 0 0 .23 2.1c.3.75.94 1.38 2.21 2.66l24.2 24.2c1.13 1.13 1.7 1.7 2.35 1.9.57.19 1.19.19 1.76 0 .65-.2 1.22-.77 2.34-1.9l24.2-24.2c1.28-1.28 1.92-1.91 2.22-2.67a4 4 0 0 0 .22-2.09c-.13-.8-.62-1.55-1.6-3.07l-6.5-10.13c-1.48-2.3-2.22-3.44-3.2-4.27a9 9 0 0 0-2.99-1.63c-1.23-.38-2.6-.38-5.33-.38"/><path fill="#fff" d="M56.37 32.78c.33-.9 1.6-.9 1.93 0L60.6 39a1.4 1.4 0 0 0 .81.8l6.22 2.3c.9.33.9 1.6 0 1.94l-6.22 2.3a1.4 1.4 0 0 0-.8.8l-2.3 6.22c-.34.9-1.61.9-1.94 0l-2.3-6.21a1.4 1.4 0 0 0-.81-.81l-6.22-2.3c-.9-.33-.9-1.6 0-1.94l6.22-2.3a1.4 1.4 0 0 0 .8-.8z"/></symbol><symbol id="i-tg" viewBox="0 0 100 100"><path fill="#30a3e6" d="M0 0h100v100H0z"/><path fill="#fff" d="M22.63 49.47Q44.5 39.95 51.8 36.91c13.89-5.77 16.77-6.78 18.65-6.81.42 0 1.34.1 1.94.58.5.41.65.97.71 1.36.07.38.15 1.27.09 1.96-.76 7.91-4.01 27.1-5.67 35.95-.7 3.75-2.08 5-3.42 5.13-2.9.26-5.1-1.92-7.92-3.76-4.4-2.89-6.88-4.69-11.15-7.5-4.94-3.25-1.74-5.04 1.07-7.96.74-.77 13.53-12.4 13.78-13.46.03-.13.06-.62-.23-.88s-.73-.17-1.04-.1q-.66.15-21.09 13.94-3 2.05-5.42 2c-1.79-.04-5.22-1.01-7.77-1.84-3.13-1.02-5.62-1.56-5.4-3.29q.16-1.35 3.71-2.76"/></symbol><symbol id="i-usdt" viewBox="0 0 800 800"><circle cx="400" cy="400" r="400" style="fill:#009393;stroke-width:0"/><path d="M400.49 428.59c68.79 0 126.28-11.63 140.33-27.17-11.93-13.18-55.08-23.56-109.88-26.4v32.83c-9.81.51-20.01.76-30.46.76s-20.65-.25-30.48-.76v-32.83c-54.78 2.84-97.95 13.22-109.88 26.4 14.07 15.54 71.57 27.17 140.36 27.17Zm122.22-154.53v45.21h-91.77v31.35c64.46 3.35 112.83 17.13 113.19 33.62v34.38c-.36 16.49-48.73 30.24-113.19 33.6v76.94h-60.93v-76.94c-64.46-3.35-112.81-17.11-113.17-33.6v-34.38c.36-16.49 48.71-30.27 113.17-33.62v-31.35h-91.77v-45.21h244.48Zm-280.56-71.95h322.16c7.7 0 14.79 4.05 18.63 10.63l93.85 161.16a21.04 21.04 0 0 1-3.52 25.68L414.93 651.76a21.67 21.67 0 0 1-30.2 0L126.71 399.92a21 21 0 0 1-3.2-26.19l100.33-161.49a21.6 21.6 0 0 1 18.32-10.12Z" style="stroke-width:0;fill:#fff;fill-rule:evenodd"/></symbol><symbol id="i-uzs" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="#1f9d57"/><svg x="21" y="19" width="58" height="62" viewBox="20 21 197 263" fill="#fff" stroke="#fff" stroke-width="6.90" stroke-linejoin="round"><path fill-rule="evenodd" d="M130.1 24.61c-31.41 5.27-54.52 24.73-60.7 51.13l-1.6 6.76.45 12 .45 12 2.18 5.65c8.49 21.94 26.49 36.17 63.11 49.88 35.24 13.2 50 30.73 46.11 54.81-3.9 24.18-21.77 35.51-58.13 36.84l-15.54.57-8.36-2.11c-21.05-5.33-34.02-20.6-40.8-48.03l-1.62-6.61-.37-84.5c-.2-47.21-.76-84.88-1.25-85.37s-7.78-.85-16.2-.8l-15.33.09-.3 80.79c-.3 83.86 0 92.27 3.88 107.76 4.74 18.95 11.4 31.23 23.32 43.05l8.1 8.02 9.5 4.75c5.22 2.61 13.1 5.73 17.5 6.92l8 2.18 24.5.04 24.5.04 10.26-2.28c39.62-8.83 62.24-34.37 62.24-70.3 0-34.23-17.74-53.8-67.65-74.64-25.3-10.56-36.93-18.89-42.27-30.25l-2.58-5.5v-19l2.71-5.52c4.75-9.67 12.94-16.33 24.79-20.15l6.5-2.1 13.5.03 13.5.02 9.7 2.6c5.34 1.42 12.5 3.95 15.94 5.6l6.24 3.03.76-1.24c1.3-2.1 7.86-22.71 7.86-24.7v-1.86l-6.25-2.48c-19.8-7.86-45.7-10.63-66.66-7.12"/></svg></symbol><symbol id="i-gel" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="#d0463b"/><svg x="21" y="19" width="58" height="62" viewBox="210.86 156.81 202.37 237.51" fill="#fff" stroke="#fff" stroke-width="7.08" stroke-linejoin="round"><path fill-rule="evenodd" d="M312.65 190.74q6.47 0 12.73.8v-17.77l16.96-16.96v38.33a101.9 101.9 0 0 1 70.89 81.64l-15.75 15.75a84.9 84.9 0 0 0-55.14-79.48v62.51l-16.96 16.97v-83.88a86 86 0 0 0-25.45 0v66.91l-16.97 16.97v-79.48a84.82 84.82 0 0 0 29.69 164.3h84.83l-16.96 16.97H210.86l16.97-16.96h28.55a101.7 101.7 0 0 1-45.52-84.83c0-45.89 30.37-84.68 72.1-97.39v-21.37l16.97-16.96v34.72q6.26-.79 12.72-.8"/></svg></symbol><symbol id="i-kzt" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="#00a3c4"/><svg x="21" y="19" width="58" height="62" viewBox="0 0 6 7.5" fill="#fff" stroke="#fff" stroke-width="0.18" stroke-linejoin="round"><path d="M0 0h6v1H0zm0 1.5h6v1H3.5v5h-1v-5H0z"/></svg></symbol><symbol id="i-rub" viewBox="0 0 100 100"><circle cx="50" cy="50" r="50" fill="#3b73c8"/><path d="M39 79V23h17a15 15 0 0 1 0 30H30M30 66h27" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></symbol></svg>
+<main>
+  <h1>Продвинутый конвертер</h1>
+  <div class="perks">
+    <button type="button" data-pop="fees">Комиссии учтены</button>
+    <button type="button" data-pop="curs">Семь разных валют</button>
+    <button type="button" data-pop="live">Живой курс</button>
+    <button type="button" data-pop="flex">Гибкость</button>
+  </div>
+
+  <section class="card">
+    <div class="garland" aria-hidden="true"><b></b><div class="gt"></div><div class="gb"></div><div class="gl"></div><div class="gr"></div></div>
+    <svg class="snow" viewBox="0 0 150 26" aria-hidden="true"><path d="M4 13C6 6 18 4 26 8 32 1 50 0 58 6 66 2 82 2 90 7 100 2 120 3 126 8 136 5 147 8 148 13V15C148 19 143 19 142 15V14H118C118 22 110 22 110 14H70C70 19 64 19 64 14H30C30 24 22 24 22 14H4Z"/></svg>
+    <svg class="snow s2" viewBox="0 0 150 26" aria-hidden="true"><path d="M4 13C6 6 18 4 26 8 32 1 50 0 58 6 66 2 82 2 90 7 100 2 120 3 126 8 136 5 147 8 148 13V15C148 19 143 19 142 15V14H118C118 22 110 22 110 14H70C70 19 64 19 64 14H30C30 24 22 24 22 14H4Z"/></svg>
+    <div class="lbl">
+      <label for="amount" id="cap">Цена покупки подарка</label>
+      <span class="rate" id="rate"><span id="rateInfo"></span><span id="rateTime"></span>
+        <button id="refresh" type="button" title="Обновить курс" aria-label="Обновить курс">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+        </button>
+      </span>
+    </div>
+    <div class="entry">
+      <div class="curs" id="curs1" role="group" aria-label="Валюта верхнего поля"></div>
+      <div class="fw">
+        <input id="amount" inputmode="decimal" autocomplete="off" aria-label="Сумма" autofocus>
+        <span class="unit" id="u1" aria-hidden="true"></span>
+        <button class="cp" type="button" data-for="amount" title="Скопировать сумму" aria-label="Скопировать сумму">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+        </button>
+        <button class="ck" type="button" data-src="top" title="Считать комиссии от этого поля" aria-label="Считать комиссии от этого поля" aria-pressed="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>
+        </button>
+      </div>
+      <div class="fw">
+        <input id="amount2" inputmode="decimal" autocomplete="off" aria-label="Сумма во второй валюте">
+        <span class="unit" id="u2" aria-hidden="true"></span>
+        <button class="cp" type="button" data-for="amount2" title="Скопировать сумму" aria-label="Скопировать сумму">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+        </button>
+        <button class="ck" type="button" data-src="bottom" title="Считать комиссии от этого поля" aria-label="Считать комиссии от этого поля" aria-pressed="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>
+        </button>
+      </div>
+      <div class="curs" id="curs2" role="group" aria-label="Валюта нижнего поля"></div>
+    </div>
+    <div class="rows">
+      <div class="row">
+        <div><span class="mkline"><svg class="ic rnd tgi" role="img" aria-label="Telegram"><use href="#i-tg"/></svg> Gift Market <button class="q" type="button" data-pop="tg" aria-label="Как считается">?</button></span></div>
+        <button type="button" class="val" id="stars" title="Скопировать цену"></button>
+      </div>
+      <div class="row">
+        <div><span id="mkPick"><span class="mkr"></span><span class="mkr"><button id="mkSel" type="button" aria-haspopup="true" aria-label="Выбрать маркет"></button><button class="q" type="button" data-pop="ext" aria-label="Как считается">?</button></span></span></div>
+        <button type="button" class="val" id="gramOut" title="Скопировать цену"></button>
+      </div>
+    </div>
+  </section>
+
+  <div class="links">
+    <button id="coffee" type="button" title="Угостить кофе: скопировать адрес кошелька" aria-label="Угостить кофе: скопировать адрес кошелька">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17"/><path d="M8 2v3M12 2v3"/></svg>
+    </button>
+    <span class="bar" aria-hidden="true"></span>
+    <span id="markets"></span>
+  </div>
+  <div id="pop" role="tooltip" hidden></div>
+  <div id="tgMenu" class="float" hidden></div>
+  <div id="mkMenu" class="float" hidden></div>
+  <div id="customBox" class="float" hidden>
+    <div><label>Комиссия <input id="cfee" inputmode="decimal" autocomplete="off" placeholder="0"> %</label>
+      <label><input id="ctr" type="checkbox" checked> + 25 ⭐</label></div>
+    <small>Галочка добавляет плату за передачу подарка</small>
+  </div>
+  <div id="toast" role="status"></div>
+  <p class="author"><a href="https://t.me/cakemeister" target="_blank" rel="noopener">@cakemeister</a></p>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'gift-breakeven-v6';
+
+// Константы расчёта
+const TG_FEE = 0.20;        // комиссия TG Market
+const STAR_OUT = 0.013;     // $ за звезду при выводе через Fragment
+// TG Market при продаже за GRAM
+const TG_GRAM = { off: { name: 'Off-Chain', short: 'Off', fee: 0.10 }, on: { name: 'On-Chain', short: 'On', fee: 0.02 } };
+// Сторонние маркеты и их комиссии
+const EXT = [{ name: 'MRKT', fee: 0.05 }, { name: 'Portal', fee: 0.02 }, { name: 'GetGems', fee: 0.02 }];
+const TRANSFER_STARS = 25;  // звёзд за передачу подарка
+const GRAM_DIGITS = 5;       // суммы в GRAM показываются с 5 знаками после запятой
+const STAR_BUY = 0.015;     // $ за звезду при покупке на Fragment (1000 ⭐ = 15 $)
+// Ссылки на маркеты: впишите адрес в url, и кнопка станет активной
+const MARKETS = [
+  { name: 'Satellite', url: 'https://t.me/gift_satellite_bot/sniper?startapp=94894136', desc: 'Снайпер и лучший агрегатор подарков.' },
+  { name: 'Portal', url: 'https://t.me/portals/market?startapp=wd7zi5', desc: 'Open the Portal. Trade your gifts.' },
+  { name: 'MRKT', url: 'https://t.me/mrkt/app?startapp=94894136', desc: 'Here, Digital assets find their owners.' },
+  { name: 'GetGems', url: 'https://getgems.io/', desc: 'Onchain Telegram Gifts, Numbers and Usernames.' }
+];
+const WALLET = 'UQCjqa12NIgPr4bmcACtU9Bw82IedJ8uhvZQj2QyxhMGA4b3';
+
+// Валюты: слева выбирается валюта ввода, справа в поле — валюта пересчёта
+const CURS = ['GRAM', 'USDT', 'STARS', 'UZS', 'RUB', 'GEL', 'KZT'];
+
+const st = {
+  amount: '', amount2: '',    // поля сумм при открытии пустые и не запоминаются
+  src: 'top',               // какое поле вводили последним: 'top' или 'bottom'
+  inCur: 'GRAM', outCur: 'USDT',
+  tgMode: 'on',             // TG Market за GRAM: 'off' — Off-Chain 10%, 'on' — On-Chain 2%
+  market: 'TG',             // выбранный сторонний маркет или 'custom'
+  cfee: '', ctr: true,     // свои условия: комиссия в % и платить ли 25 звёзд за передачу
+  rate: 0.76,               // GRAM/USDT: запасное значение, заменяется при загрузке
+  fiat: { UZS: 12200, RUB: 83.5, GEL: 2.58, KZT: 465 },   // за 1 USDT: запасные значения, заменяются при загрузке
+  time: '',                 // время последнего обновления курсов
+  ts: 0                     // оно же в миллисекундах, для проверки свежести
+};
+
+const num = s => {
+  const v = parseFloat(String(s).replace(/\s/g, '').replace(',', '.'));
+  return Number.isFinite(v) ? v : NaN;
+};
+const fmt = (v, d) => v.toLocaleString('ru-RU', { minimumFractionDigits: d, maximumFractionDigits: d });
+// Число знаков после запятой по величине: крупные суммы без копеек, мелкие — до 4 значащих цифр
+function fmtAuto(v) {
+  if (!(v > 0)) return fmt(0, 2);
+  if (v >= 10000) return fmt(v, 0);
+  if (v >= 1) return fmt(v, 2);
+  const d = Math.min(8, 3 - Math.floor(Math.log10(v)));
+  return v.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: d });
+}
+const ceilTo = (v, d) => { const k = Math.pow(10, d); return Math.ceil(v * k - 1e-9) / k; };
+
+// Сохранение откладывается на четверть секунды, чтобы не писать в хранилище на каждую клавишу
+let saveTimer;
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }, 250);
+}
+function load() {
+  try {
+    const o = JSON.parse(localStorage.getItem(KEY) || '{}');
+    if (o.rate > 0) st.rate = o.rate;
+    if (o.fiat && typeof o.fiat === 'object') FIAT.forEach(c => { if (o.fiat[c] > 0) st.fiat[c] = o.fiat[c]; });
+    if (typeof o.time === 'string') st.time = o.time;
+    if (o.ts > 0) st.ts = o.ts;
+    if (o.market === 'custom' || o.market === 'TG' || EXT.some(m => m.name === o.market)) st.market = o.market;
+    if (o.tgMode === 'on' || o.tgMode === 'off') st.tgMode = o.tgMode;
+    if (typeof o.ctr === 'boolean') st.ctr = o.ctr;
+    if (CURS.includes(o.inCur) && CURS.includes(o.outCur) && o.inCur !== o.outCur) {
+      st.inCur = o.inCur; st.outCur = o.outCur;
+    }
+  } catch (e) {}
+}
+
+// Сколько USDT стоит 1 единица валюты
+function toUsdt(cur) {
+  if (cur === 'USDT') return 1;
+  if (cur === 'GRAM') return st.rate;
+  if (cur === 'STARS') return STAR_BUY;      // звезда по цене покупки на Fragment
+  return st.fiat[cur] > 0 ? 1 / st.fiat[cur] : NaN;
+}
+// Курс выбранной пары: сколько outCur за 1 inCur
+const pairRate = () => toUsdt(st.inCur) / toUsdt(st.outCur);
+
+// Если цена не поместилась рядом и ушла на строку ниже — центрируем весь блок
+function layout() {
+  document.querySelectorAll('.row').forEach(r => {
+    r.classList.remove('stack');
+    const a = r.children[0].getBoundingClientRect(), v = r.children[1].getBoundingClientRect();
+    r.classList.toggle('stack', v.top >= a.bottom - 1);
+  });
+}
+let layoutQueued = false;
+window.addEventListener('resize', () => {
+  if (layoutQueued) return;
+  layoutQueued = true;
+  requestAnimationFrame(() => { layoutQueued = false; layout(); });
+});
+
+let extNote = '';            // пояснение к расчёту для сторонних маркетов
+const fail = { gram: false, fiat: false };   // не удалось ли последнее обновление
+// Значки валют лежат в спрайте в начале страницы
+const CUR_ICON = { GRAM: 'gram', USDT: 'usdt', STARS: 'stars', UZS: 'uzs', RUB: 'rub', GEL: 'gel', KZT: 'kzt' };
+const icon = (id, cls) => '<svg class="ic ' + (cls || '') + '" aria-hidden="true"><use href="#i-' + id + '"/></svg>';
+const ICON = { star: icon('stars'), gram: icon('gramx') };
+const last = { stars: 0, gram: 0 };   // последние посчитанные цены, для копирования
+
+// Знак валюты справа от суммы (в буфер не копируется)
+const UNIT = { GRAM: icon('gramx'), STARS: icon('stars'), USDT: '$', RUB: '₽', GEL: '₾', UZS: 'сум', KZT: '₸' };
+
+// Сумма для поля: GRAM — всегда 5 знаков, остальное по величине
+const fmtCur = (x, cur) => cur === 'GRAM' ? fmt(x, GRAM_DIGITS) : fmtAuto(x);
+
+function render() {
+  const custom = st.market === 'custom';
+  const tg = st.market === 'TG';
+  const mk = custom ? { fee: num(st.cfee) / 100, transfer: st.ctr }
+    : tg ? { fee: TG_GRAM[st.tgMode].fee, transfer: false }
+    : { fee: EXT.find(m => m.name === st.market).fee, transfer: true };
+  const feeOk = mk.fee >= 0 && mk.fee < 1;
+  document.querySelectorAll('#mkPick [data-name]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.name === st.market)));
+  const tgLabel = icon('tg', 'rnd') + 'Gift Market' + (tg ? ' · ' + TG_GRAM[st.tgMode].short : '');
+  $('tgChip').innerHTML = tgLabel;
+  $('mkSel').innerHTML = (tg ? tgLabel : custom ? 'Своя комиссия' : st.market) + ' ▾';
+  extNote = !feeOk ? 'укажите комиссию от 0 до 99%'
+    : (tg ? 'Gift Market, ' + TG_GRAM[st.tgMode].name + ': ' : '') + 'комиссия ' + String(Math.round(mk.fee * 1e4) / 100).replace('.', ',') + '%'
+      + (mk.transfer ? ' + 25\u00a0⭐ (0,375\u00a0$) за передачу подарка' : (tg && st.tgMode === 'off' ? '' : ', без платы за передачу; комиссия сети TON не учтена'));
+  const r = pairRate();
+  // Второе поле пересчитывается из того, в которое вводили; само поле ввода не трогаем
+  let v;
+  if (st.src === 'top') {
+    v = num(st.amount);
+    st.amount2 = v >= 0 && r > 0 ? fmtCur(v * r, st.outCur) : '';
+    $('amount2').value = st.amount2;
+  } else {
+    const w = num(st.amount2);
+    v = w >= 0 && r > 0 ? w / r : NaN;
+    st.amount = v >= 0 ? fmtCur(v, st.inCur) : '';
+    $('amount').value = st.amount;
+  }
+  // Режим просмотра курса: пока суммы нет, бледным показана 1 единица старшей валюты и её цена.
+  // Старшая — GRAM, затем USDT; если в паре нет ни той, ни другой, единица стоит в верхнем поле.
+  const watch = !(v >= 0) && r > 0;
+  const rank = c => c === 'GRAM' ? 2 : c === 'USDT' ? 1 : 0;
+  const topOne = rank(st.inCur) >= rank(st.outCur);
+  $('amount').placeholder = !watch ? '' : topOne ? '1' : fmtCur(1 / r, st.inCur);
+  $('amount2').placeholder = !watch ? '' : topOne ? fmtCur(r, st.outCur) : '1';
+  [['curs1', st.inCur], ['curs2', st.outCur]].forEach(([id, c]) =>
+    [...$(id).children].forEach(b => b.setAttribute('aria-pressed', String(b.dataset.cur === c))));
+  document.querySelectorAll('.ck').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.src === st.src)));
+  [['u1', st.inCur], ['u2', st.outCur]].forEach(([id, c]) => {
+    $(id).innerHTML = UNIT[c];
+    $(id).parentNode.classList.toggle('wide', c === 'UZS');
+  });
+  $('rateInfo').textContent = st.inCur + '/' + st.outCur + ' '
+    + (!(r > 0) ? '—' : st.outCur === 'GRAM' ? fmt(r, GRAM_DIGITS) : r >= 0.01 ? fmt(r, r >= 100 ? 2 : 4) : fmtAuto(r));
+  // жёлтым подсвечено поле, от которого идёт расчёт
+  $('amount').parentNode.classList.toggle('src', st.src === 'top');
+  $('amount2').parentNode.classList.toggle('src', st.src !== 'top');
+  const usesFiat = FIAT.includes(st.inCur) || FIAT.includes(st.outCur);
+  const failed = fail.gram || (fail.fiat && usesFiat);
+  const age = st.ts ? Date.now() - st.ts : Infinity;
+  // зелёный — курс свежий; жёлтый — обновление не удалось или курсу больше 10 минут; красный — курса нет или он старше часа
+  const state = age > OLD ? (loading && !st.ts ? 'warn' : 'err') : (failed || age > STALE) ? 'warn' : 'ok';
+  $('rateTime').textContent = st.time ? ' (' + st.time + ')' : '';
+  $('rate').className = 'rate ' + state;
+  $('rate').title = { ok: 'Курс актуален', warn: 'Курс мог устареть: обновление не удалось или прошло больше 10 минут',
+    err: 'Курс не загружен или старше часа — расчёт может быть неверным' }[state];
+
+  const usdt = v * toUsdt(st.inCur);
+  const gram = usdt / st.rate;
+  const ok = usdt >= 0 && st.rate > 0;
+
+  if (!ok) {
+    $('stars').innerHTML = ICON.star; $('gramOut').innerHTML = ICON.gram;
+    last.stars = 0; last.gram = 0;
+  } else {
+    // TG Market: с S звёзд остаётся S × 0,8, Fragment платит 0,013 $ за каждую.
+    const stars = ceilTo(usdt / ((1 - TG_FEE) * STAR_OUT), 0);
+    // Сторонний маркет: с цены P остаётся P × (1 − комиссия), минус 25 звёзд на передачу (по цене покупки звёзд).
+    const gramOut = feeOk ? ceilTo((gram + (mk.transfer ? TRANSFER_STARS * STAR_BUY / st.rate : 0)) / (1 - mk.fee), GRAM_DIGITS) : NaN;
+    last.stars = stars; last.gram = feeOk ? gramOut : 0;
+    $('stars').innerHTML = fmt(stars, 0) + ' ' + ICON.star;
+    $('gramOut').innerHTML = feeOk ? fmt(gramOut, GRAM_DIGITS) + ' ' + ICON.gram : ICON.gram;
+  }
+  layout();
+
+}
+
+// Источники курса GRAM/USDT. Опрашиваются одновременно; ответы сверяются между собой.
+// Тикер проверяется и под новым именем (GRAM), и под прежним (TON).
+const GRAM_SOURCES = [
+  { name: 'Binance', url: 'https://api.binance.com/api/v3/ticker/price?symbol=GRAMUSDT', pick: d => d.price },
+  { name: 'Binance', url: 'https://api.binance.com/api/v3/ticker/price?symbol=TONUSDT', pick: d => d.price },
+  { name: 'OKX', url: 'https://www.okx.com/api/v5/market/ticker?instId=GRAM-USDT', pick: d => d.data[0].last },
+  { name: 'OKX', url: 'https://www.okx.com/api/v5/market/ticker?instId=TON-USDT', pick: d => d.data[0].last },
+  { name: 'Bybit', url: 'https://api.bybit.com/v5/market/tickers?category=spot&symbol=GRAMUSDT', pick: d => d.result.list[0].lastPrice },
+  { name: 'Bybit', url: 'https://api.bybit.com/v5/market/tickers?category=spot&symbol=TONUSDT', pick: d => d.result.list[0].lastPrice },
+  { name: 'Coinbase', url: 'https://api.coinbase.com/v2/prices/GRAM-USD/spot', pick: d => d.data.amount },
+  { name: 'Coinbase', url: 'https://api.coinbase.com/v2/prices/TON-USD/spot', pick: d => d.data.amount },
+  { name: 'TonAPI', url: 'https://tonapi.io/v2/rates?tokens=ton&currencies=usd', pick: d => d.rates.TON.prices.USD },
+  { name: 'CoinGecko', url: 'https://api.coingecko.com/api/v3/simple/price?ids=the-open-network&vs_currencies=usd',
+    pick: d => d['the-open-network'].usd }
+];
+// Источники курсов USDT к UZS, RUB, GEL (обновляются раз в сутки; второй даёт курс доллара).
+const FIAT = ['UZS', 'RUB', 'GEL', 'KZT'];
+const FIAT_SOURCES = [
+  { name: 'currency-api', url: 'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usdt.json',
+    pick: d => Object.fromEntries(FIAT.map(c => [c, d.usdt[c.toLowerCase()]])) },
+  { name: 'er-api', url: 'https://open.er-api.com/v6/latest/USD',
+    pick: d => Object.fromEntries(FIAT.map(c => [c, d.rates[c]])) }
+];
+
+const DEADLINE = 2800;      // мс: обновление укладывается в 3 секунды
+const NEAR = 0.05;          // ответы источников считаются согласными при расхождении до 5%
+const JUMP = 0.30;          // единственный источник принимается, если курс изменился не больше чем на 30%
+const DAY = 24 * 3600 * 1000;
+const STALE = 10 * 60 * 1000;   // курс старше 10 минут — жёлтый
+const OLD = 60 * 60 * 1000;     // старше часа — красный
+let loading = true;             // идёт ли сейчас загрузка курса
+
+// Опрашивает все источники сразу. Завершается, когда ответили все, набралось enough разных
+// источников или вышло время. Возвращает по одному ответу от каждого источника.
+function collect(sources, enough) {
+  return new Promise(resolve => {
+    const ctl = new AbortController();
+    const got = new Map();
+    let pending = sources.length, done = false;
+    const finish = () => {
+      if (done) return;
+      done = true; clearTimeout(timer); ctl.abort();
+      resolve([...got.values()]);
+    };
+    const timer = setTimeout(finish, DEADLINE);
+    sources.forEach(async s => {
+      try {
+        const res = await fetch(s.url, { signal: ctl.signal, cache: 'no-store' });
+        if (res.ok) {
+          const v = s.pick(await res.json());
+          if (!done && v != null && !got.has(s.name)) got.set(s.name, v);
+        }
+      } catch (e) {}
+      pending--;
+      if (pending === 0 || got.size >= enough) finish();
+    });
+  });
+}
+
+const median = a => { const m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; };
+const apart = (a, b) => Math.abs(a - b) / Math.min(a, b);
+
+// Сводит ответы источников в один курс и отбрасывает выбивающиеся значения.
+// prev — прошлый курс, fresh — получен ли он за последние сутки. null — доверять нечему.
+function consensus(values, prev, fresh) {
+  const v = values.map(Number).filter(x => x > 0).sort((a, b) => a - b);
+  if (v.length === 0) return null;
+  if (v.length === 1) return !(prev > 0) || !fresh || apart(v[0], prev) <= JUMP ? v[0] : null;
+  if (v.length === 2) {
+    if (apart(v[0], v[1]) <= NEAR) return (v[0] + v[1]) / 2;
+    if (!(prev > 0)) return null;
+    return apart(v[0], prev) <= apart(v[1], prev) ? v[0] : v[1];
+  }
+  const m = median(v);
+  return median(v.filter(x => apart(x, m) <= NEAR));
+}
+
+async function refresh() {
+  loading = true;
+  $('refresh').disabled = true; $('refresh').classList.add('spin');
+  const [gs, fs] = await Promise.all([collect(GRAM_SOURCES, 3), collect(FIAT_SOURCES, 2)]);
+  $('refresh').disabled = false; $('refresh').classList.remove('spin');
+
+  const fresh = Date.now() - (st.ts || 0) < DAY;
+  const g = consensus(gs, st.rate, fresh);
+  if (g) st.rate = g;
+  let fiatOk = 0;
+  FIAT.forEach(c => {
+    const f = consensus(fs.map(o => o && o[c]), st.fiat[c], fresh);
+    if (f) { st.fiat[c] = f; fiatOk++; }
+  });
+  const allFiat = fiatOk === FIAT.length;
+  if (g || allFiat) {
+    st.time = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    st.ts = Date.now();
+  }
+  fail.gram = !g; fail.fiat = !allFiat;
+  loading = false;
+  render(); save();
+}
+
+// Ряды кнопок валют: верхний ряд — валюта верхнего поля, нижний — нижнего
+const CUR_NAME = { GRAM: 'GRAM — криптовалюта сети TON', USDT: 'USDT — Tether, цифровой доллар США', STARS: 'Stars — звёзды Telegram',
+  UZS: 'UZS — узбекский сум', RUB: 'RUB — российский рубль', GEL: 'GEL — грузинский лари', KZT: 'KZT — казахстанский тенге' };
+const CUR_BG = { GRAM: '#ffffff', USDT: '#009393', STARS: '#ffe7a3', UZS: '#1f9d57', RUB: '#3b73c8', GEL: '#d0463b', KZT: '#00a3c4' };
+function buildCurs(id, key, other) {
+  CURS.forEach(cur => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.dataset.cur = cur; b.setAttribute('aria-label', CUR_NAME[cur]);
+    hoverPop(b, CUR_NAME[cur]);
+    b.addEventListener('mousedown', e => e.preventDefault());   // курсор остаётся в поле суммы
+    b.style.setProperty('--c', CUR_BG[cur]);
+    b.innerHTML = icon(CUR_ICON[cur], 'rnd');
+    b.addEventListener('click', () => {
+      if (cur === st[key]) return;
+      if (cur === st[other]) {
+        // та же валюта стоит в другом поле — меняем поля местами целиком, сумма сделки не меняется
+        st[other] = st[key];
+        [st.amount, st.amount2] = [st.amount2, st.amount];
+        st.src = st.src === 'top' ? 'bottom' : 'top';
+        $('amount').value = st.amount; $('amount2').value = st.amount2;
+      }
+      st[key] = cur;
+      render(); save();
+    });
+    $(id).appendChild(b);
+  });
+}
+buildCurs('curs1', 'inCur', 'outCur');
+buildCurs('curs2', 'outCur', 'inCur');
+// Галочка: от какого поля считать. Его сумма остаётся на месте, второе поле пересчитывается
+document.querySelectorAll('.ck').forEach(b => b.addEventListener('click', () => {
+  if (st.src === b.dataset.src) return;
+  st.src = b.dataset.src;
+  st[st.src === 'top' ? 'amount' : 'amount2'] = $(st.src === 'top' ? 'amount' : 'amount2').value;
+  render(); save();
+}));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { hidePop(); closeFloats(); } });
+// Разделяет разряды пробелами прямо во время ввода и возвращает курсор на место
+const NB = '\u00a0';
+function groupInput(el) {
+  const raw = el.value, pos = el.selectionStart == null ? raw.length : el.selectionStart;
+  const keep = t => t.replace(/[^\d.,]/g, '');
+  const before = keep(raw.slice(0, pos)).length;          // сколько цифр и запятых было левее курсора
+  const t = keep(raw), m = t.search(/[.,]/);
+  const int = (m < 0 ? t : t.slice(0, m)).replace(/\B(?=(\d{3})+(?!\d))/g, NB);
+  const out = m < 0 ? int : int + t[m] + t.slice(m + 1).replace(/[.,]/g, '');
+  if (out === raw) return;
+  el.value = out;
+  let i = 0, c = 0;
+  while (c < before && i < out.length) { if (out[i] !== NB) c++; i++; }
+  try { el.setSelectionRange(i, i); } catch (e) {}
+}
+[['amount', 'top'], ['amount2', 'bottom']].forEach(([id, src]) => {
+  const el = $(id);
+  el.addEventListener('input', () => { groupInput(el); st[id] = el.value; st.src = src; render(); save(); });
+  // Backspace и Delete перешагивают через пробел-разделитель, иначе он тут же возвращается
+  el.addEventListener('keydown', e => {
+    const a = el.selectionStart, b = el.selectionEnd;
+    if (a !== b) return;
+    if (e.key === 'Backspace' && el.value[a - 1] === NB) el.setSelectionRange(a - 1, a - 1);
+    if (e.key === 'Delete' && el.value[a] === NB) el.setSelectionRange(a + 1, a + 1);
+  });
+});
+// Цифра, набранная вне полей, попадает в верхнее поле
+document.addEventListener('keydown', e => {
+  const t = document.activeElement;
+  if (/^\d$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && !(t && /INPUT|TEXTAREA/.test(t.tagName))) $('amount').focus();
+});
+document.querySelectorAll('.cp').forEach(b => b.addEventListener('click', () => {
+  const t = $(b.dataset.for).value.replace(/\s/g, '').replace(',', '.');
+  if (t) copyText(t, 'Скопировано: ' + t + ' ' + (b.dataset.for === 'amount' ? st.inCur : st.outCur));
+}));
+$('refresh').addEventListener('click', refresh);
+
+// Копирование в буфер с короткой подсказкой внизу экрана
+let toastTimer;
+async function copyText(text, okMsg) {
+  let done = false;
+  try { await navigator.clipboard.writeText(text); done = true; } catch (e) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      done = document.execCommand('copy'); ta.remove();
+    } catch (e2) {}
+  }
+  $('toast').textContent = done ? okMsg : 'Скопируйте вручную: ' + text;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { $('toast').textContent = ''; }, done ? 2000 : 8000);
+}
+$('coffee').addEventListener('click', () => copyText(WALLET, 'Адрес кошелька скопирован'));
+// Цены копируются числом без пробелов и значков, чтобы сразу вставить в маркет
+$('stars').addEventListener('click', () => { if (last.stars) copyText(String(last.stars), 'Скопировано: ' + last.stars + ' ⭐'); });
+$('gramOut').addEventListener('click', () => { if (last.gram) copyText(String(last.gram), 'Скопировано: ' + last.gram + ' 💎'); });
+
+
+// ---------- всплывающее окошко-облачко
+const TIPS = {
+  fees: 'Gift Market: комиссия маркета 20% и вывод звёзд через Fragment по 0,013 $ за звезду. MRKT — 5%, Portal и GetGems — 2%, плюс 25 ⭐ за передачу подарка.',
+  curs: 'GRAM, USDT, Stars, UZS, RUB, GEL и KZT. Пока сумма не вписана, видно курс: сколько стоит 1 GRAM или 1 USDT. Впишите сумму в любое из двух полей — второе пересчитается само.',
+  live: 'Курс GRAM сверяется по нескольким источникам и обновляется каждые 5 минут. Зелёный — свежий, жёлтый — мог устареть, красный — не загружен.',
+  flex: 'Свой процент комиссии, плата за передачу включается галочкой, любая сумма и цена копируется одним нажатием.',
+  tg: 'Комиссия маркета 20% + вывод звёзд через Fragment по 0,013 $ за звезду.',
+  ext: () => extNote
+};
+let popFor = null;
+function hidePop() { $('pop').hidden = true; popFor = null; }
+function showPop(anchor, text, toggle) {
+  if (toggle && popFor === anchor) return hidePop();
+  const pop = $('pop');
+  popFor = anchor; pop.textContent = text; pop.hidden = false;
+  const a = anchor.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  const vw = document.documentElement.clientWidth;
+  const left = Math.max(8, Math.min(a.left + a.width / 2 - w / 2, vw - w - 8));
+  const up = a.top > h + 16;                       // по возможности над элементом, чтобы не закрывать цены
+  pop.style.left = left + scrollX + 'px';
+  pop.style.top = (up ? a.top - h - 10 : a.bottom + 10) + scrollY + 'px';
+  pop.classList.toggle('down', !up);
+  pop.style.setProperty('--tail', Math.round(a.left + a.width / 2 - left) + 'px');
+}
+document.querySelectorAll('[data-pop]').forEach(b => b.addEventListener('click', () => {
+  const t = TIPS[b.dataset.pop];
+  showPop(b, typeof t === 'function' ? t() : t, true);
+}));
+document.addEventListener('click', e => { if (!e.target.closest('[data-pop]')) hidePop(); });
+window.addEventListener('resize', hidePop);
+// Подсказка для ссылок: при наведении мышью или при долгом нажатии на телефоне
+function hoverPop(el, text) {
+  if (!text) return;
+  let timer, held = false;
+  el.addEventListener('mouseenter', () => { if (matchMedia('(hover:hover)').matches) showPop(el, text); });
+  el.addEventListener('mouseleave', () => { if (matchMedia('(hover:hover)').matches) hidePop(); });
+  el.addEventListener('focus', () => showPop(el, text));
+  el.addEventListener('blur', hidePop);
+  el.addEventListener('touchstart', () => { held = false; timer = setTimeout(() => { held = true; showPop(el, text); }, 450); }, { passive: true });
+  ['touchend', 'touchmove', 'touchcancel'].forEach(ev => el.addEventListener(ev, () => clearTimeout(timer), { passive: true }));
+  el.addEventListener('click', e => { if (held) { e.preventDefault(); e.stopPropagation(); held = false; } });
+  el.addEventListener('contextmenu', e => { if (held) e.preventDefault(); });
+}
+
+MARKETS.forEach(m => {
+  const a = document.createElement('a');
+  a.className = 'mk';
+  a.textContent = m.name;
+  if (m.url) { a.href = m.url; a.target = '_blank'; a.rel = 'noopener'; }
+  hoverPop(a, m.desc);
+  $('markets').appendChild(a);
+});
+
+// Кнопки маркетов: карандаш — свои условия, дальше готовые маркеты
+// ---------- всплывающие окошки: режим Gift Market, своя комиссия, список маркетов для узкого экрана
+const FLOATS = ['tgMenu', 'mkMenu', 'customBox'];
+function closeFloats() { FLOATS.forEach(id => { $(id).hidden = true; }); }
+function place(el, anchor) {
+  el.hidden = false;
+  const a = anchor.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight, vw = document.documentElement.clientWidth;
+  const up = a.bottom + h + 8 > innerHeight && a.top > h + 8;
+  el.style.left = Math.max(8, Math.min(a.left + a.width / 2 - w / 2, vw - w - 8)) + scrollX + 'px';
+  el.style.top = (up ? a.top - h - 6 : a.bottom + 6) + scrollY + 'px';
+}
+// открывает окошко у элемента; повторное нажатие закрывает. Возвращает true, если открыто
+function toggleFloat(id, anchor) {
+  const open = $(id).hidden;
+  closeFloats();
+  if (open) place($(id), anchor);
+  return open;
+}
+function fillTgMenu() {
+  const menu = $('tgMenu');
+  menu.innerHTML = '';
+  ['off', 'on'].forEach(mode => {
+    const o = TG_GRAM[mode], b = document.createElement('button');
+    b.type = 'button'; b.setAttribute('aria-pressed', String(st.tgMode === mode));
+    b.innerHTML = o.name + '<small>комиссия ' + Math.round(o.fee * 100) + '%</small>';
+    b.addEventListener('click', () => { st.tgMode = mode; closeFloats(); render(); save(); });
+    menu.appendChild(b);
+  });
+}
+function openCustom(anchor) {
+  if (toggleFloat('customBox', anchor)) { $('cfee').focus(); $('cfee').select(); }
+}
+function pickMarket(name, anchor) {
+  st.market = name; render(); save();
+  if (name === 'TG') { fillTgMenu(); toggleFloat('tgMenu', anchor); }
+  else if (name === 'custom') openCustom(anchor);
+  else closeFloats();
+}
+const mkRows = document.querySelectorAll('.mkr');
+[{ name: 'custom' }, { name: 'TG' }, ...EXT].forEach((m, i) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.dataset.name = m.name;
+  if (m.name === 'custom') {
+    b.title = 'Своя комиссия'; b.setAttribute('aria-label', 'Своя комиссия и плата за передачу');
+    b.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+  } else if (m.name === 'TG') { b.id = 'tgChip'; b.setAttribute('aria-label', 'Gift Market за GRAM'); }
+  else b.textContent = m.name;
+  b.addEventListener('click', e => { e.stopPropagation(); pickMarket(m.name, b); });
+  // два ряда: карандаш, Gift Market, MRKT — сверху; Portal, GetGems и «?» — снизу
+  if (i < 3) mkRows[0].appendChild(b); else mkRows[1].insertBefore(b, $('mkSel'));
+});
+// Узкий экран: один список вместо кнопок
+$('mkSel').addEventListener('click', e => {
+  e.stopPropagation();
+  const menu = $('mkMenu'), sel = $('mkSel');
+  menu.innerHTML = '';
+  const add = (label, fee, on, fn) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.setAttribute('aria-pressed', String(on));
+    b.innerHTML = '<span>' + label + '</span><small>' + fee + '</small>';
+    b.addEventListener('click', ev => { ev.stopPropagation(); closeFloats(); fn(); });
+    menu.appendChild(b);
+  };
+  ['on', 'off'].forEach(mode => add('Gift Market · ' + TG_GRAM[mode].name, Math.round(TG_GRAM[mode].fee * 100) + '%',
+    st.market === 'TG' && st.tgMode === mode, () => { st.market = 'TG'; st.tgMode = mode; render(); save(); }));
+  EXT.forEach(m => add(m.name, Math.round(m.fee * 100) + '% + 25 ⭐', st.market === m.name, () => { st.market = m.name; render(); save(); }));
+  add('Своя комиссия', '✎', st.market === 'custom', () => { st.market = 'custom'; render(); save(); openCustom(sel); });
+  toggleFloat('mkMenu', sel);
+});
+$('cfee').addEventListener('keydown', e => { if (e.key === 'Enter') closeFloats(); });
+document.addEventListener('click', e => { if (!e.target.closest('.float')) closeFloats(); });
+// при появлении экранной клавиатуры окно тоже меняет размер — окошко своей комиссии при этом не закрываем
+window.addEventListener('resize', () => { if (document.activeElement !== $('cfee')) closeFloats(); });
+$('cfee').addEventListener('input', () => { st.cfee = $('cfee').value; render(); save(); });
+$('ctr').addEventListener('change', () => { st.ctr = $('ctr').checked; render(); save(); });
+
+// Новогодний декор включён с 1 декабря по конец февраля
+(() => {
+  const m = new Date().getMonth();
+  if (m !== 11 && m > 1) return;
+  document.documentElement.classList.add('xmas');
+  const bulbs = n => '<i></i>'.repeat(n);
+  document.querySelector('.gt').innerHTML = document.querySelector('.gb').innerHTML = bulbs(13);
+  document.querySelector('.gl').innerHTML = document.querySelector('.gr').innerHTML = bulbs(6);
+  // снег на фоне: до 16 точек, двигаются только через transform — почти не нагружает страницу
+  const box = document.createElement('div');
+  box.className = 'flakes'; box.setAttribute('aria-hidden', 'true');
+  // на слабых устройствах и узких экранах снежинок вдвое меньше
+  const weak = (navigator.hardwareConcurrency || 4) <= 4 || (navigator.deviceMemory || 8) <= 4 || innerWidth < 500;
+  for (let i = 0; i < (weak ? 8 : 16); i++) {
+    const f = document.createElement('i'), size = 3 + Math.random() * 4, dur = 10 + Math.random() * 10;
+    f.style.cssText = 'left:' + (Math.random() * 100).toFixed(1) + '%;width:' + size.toFixed(1) + 'px;height:' + size.toFixed(1)
+      + 'px;--dx:' + (Math.random() * 60 - 30).toFixed(0) + 'px;animation-duration:' + dur.toFixed(1) + 's;animation-delay:-' + (Math.random() * dur).toFixed(1) + 's';
+    box.appendChild(f);
+  }
+  document.body.prepend(box);
+})();
+
+load();
+$('amount').value = st.amount; $('amount2').value = st.amount2;
+$('cfee').value = st.cfee; $('ctr').checked = st.ctr;
+render();
+refresh();
+// В свёрнутой вкладке курс не запрашивается; при возврате обновляется, если устарел
+setInterval(() => { if (!document.hidden) refresh(); }, 5 * 60 * 1000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && Date.now() - (st.ts || 0) > 5 * 60 * 1000) refresh();
+});
+$('amount').focus();
+setInterval(() => { if (!document.hidden) render(); }, 60 * 1000);   // чтобы пометка об устаревшем курсе появлялась вовремя
+</script>
+</body>
+</html>
