@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://zevsxp.github.io/sitemap.xml
